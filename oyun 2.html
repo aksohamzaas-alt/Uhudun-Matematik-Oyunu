@@ -1,0 +1,376 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f1115" />
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>Uhud'un Matematik Oyunu</title>
+  <style>
+    :root{
+      --bg:#0f1115; --card:#171a21; --line:#2a2f3a;
+      --txt:#e9eef6; --muted:#aab3c2;
+      --good:#66e39b; --bad:#ff6b6b; --gold:#ffd54a;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial;
+      color:var(--txt);
+    }
+    *{ box-sizing:border-box; }
+    body{
+      margin:0; background:var(--bg);
+      min-height:100dvh;
+      padding:
+        calc(12px + env(safe-area-inset-top))
+        calc(12px + env(safe-area-inset-right))
+        calc(12px + env(safe-area-inset-bottom))
+        calc(12px + env(safe-area-inset-left));
+      display:flex; justify-content:center; align-items:stretch;
+      -webkit-text-size-adjust: 100%;
+    }
+    .app{ width:min(720px, 100%); display:flex; flex-direction:column; gap:12px; }
+    .topbar,.panel{
+      background:var(--card); border:1px solid var(--line);
+      border-radius:18px; box-shadow: 0 10px 28px rgba(0,0,0,.32);
+    }
+    .topbar{ padding:12px; display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+    .pill{
+      background:var(--bg); border:1px solid var(--line);
+      border-radius:999px; padding:10px 12px; font-size:14px;
+      display:flex; justify-content:space-between; align-items:center; gap:10px;
+      white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+    }
+    .hearts{ color:var(--bad); font-size:18px; letter-spacing:2px; }
+    .stars{ color:var(--gold); font-size:18px; }
+
+    .panel{ padding:14px; display:flex; flex-direction:column; gap:12px; }
+    .title{ text-align:center; font-weight:900; font-size:18px; color:var(--muted); }
+    .question{
+      background:var(--bg); border:1px solid var(--line);
+      border-radius:18px; text-align:center; padding:14px 10px;
+      font-weight:1000; font-size:clamp(34px, 8.5vw, 58px);
+    }
+    .msg{ min-height:30px; text-align:center; font-weight:900; font-size:16px; }
+    .msg.good{ color:var(--good); } .msg.bad{ color:var(--bad); } .msg.muted{ color:var(--muted); }
+
+    .choices{ display:grid; grid-template-columns:1fr; gap:10px; }
+    .choice{
+      width:100%;
+      border:1px solid var(--line);
+      background:#0c0e13;
+      color:var(--txt);
+      border-radius:18px;
+      padding:18px 12px;
+      font-weight:1000;
+      font-size:28px;
+      cursor:pointer;
+      user-select:none;
+      /* Mobil dokunma için kritik */
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+      pointer-events:auto;
+    }
+    .choice:active{ transform: scale(0.99); }
+    .choice[disabled]{ opacity:.55; cursor:not-allowed; pointer-events:none; }
+
+    .buttons{ display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+    button{
+      border:0; border-radius:16px; padding:14px 12px;
+      font-weight:900; font-size:16px; cursor:pointer;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .start{ background:#ffd54a; color:#121212; }
+    .reset{ background:#2b3140; color:var(--txt); }
+
+    .stats{ display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; }
+    .stat{
+      background:var(--bg); border:1px solid var(--line);
+      border-radius:16px; padding:10px;
+      text-align:center; color:var(--muted); font-size:13px;
+    }
+    .stat b{ display:block; color:var(--txt); font-size:18px; margin-top:2px; }
+
+    .hint{ text-align:center; color:var(--muted); font-size:12px; line-height:1.35; }
+
+    @media (min-width: 520px){
+      .choices{ grid-template-columns: repeat(3, 1fr); }
+      .choice{ font-size:30px; padding:20px 10px; }
+      .buttons{ grid-template-columns: 1fr 1fr; }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="app">
+    <div class="topbar">
+      <div class="pill">❤️ Can <span class="hearts" id="hearts">❤❤❤</span></div>
+      <div class="pill">⭐ Yıldız <span class="stars"><b id="stars">0</b></span></div>
+      <div class="pill">🏁 Seviye <b id="level">1</b></div>
+      <div class="pill">⏱️ Süre <b id="time">90</b> sn</div>
+    </div>
+
+    <div class="panel">
+      <div class="title">Uhudun Matematik Oyunu 🧠✨</div>
+      <div class="question" id="question">Başlat’a bas! 🙂</div>
+      <div class="msg muted" id="msg">Doğru cevabı seç!</div>
+
+      <div class="choices">
+        <button class="choice" id="c0" disabled>0</button>
+        <button class="choice" id="c1" disabled>0</button>
+        <button class="choice" id="c2" disabled>0</button>
+      </div>
+
+      <div class="buttons">
+        <button class="start" id="start">Başlat</button>
+        <button class="reset" id="reset">Sıfırla</button>
+      </div>
+
+      <div class="stats">
+        <div class="stat">✅ Doğru<b id="correct">0</b></div>
+        <div class="stat">❌ Yanlış<b id="wrong">0</b></div>
+        <div class="stat">🔥 Seri<b id="streak">0</b></div>
+      </div>
+
+      <div class="hint">
+        Uhud
+      </div>
+    </div>
+  </div>
+
+<script>
+(() => {
+  // --- State
+  let running = false;
+  let timeLeft = 90;
+  let timer = null;
+
+  let hearts = 3, stars = 0, level = 1;
+  let correct = 0, wrong = 0, streak = 0, correctThisLevel = 0;
+  let currentAnswer = 0;
+
+  const $ = (id) => document.getElementById(id);
+
+  const elHearts = $("hearts");
+  const elStars  = $("stars");
+  const elLevel  = $("level");
+  const elTime   = $("time");
+  const elQ      = $("question");
+  const elMsg    = $("msg");
+
+  const elCorrect = $("correct");
+  const elWrong   = $("wrong");
+  const elStreak  = $("streak");
+
+  const btnStart = $("start");
+  const btnReset = $("reset");
+
+  const btns = [ $("c0"), $("c1"), $("c2") ];
+
+  function randInt(min, max){ return Math.floor(Math.random()*(max-min+1))+min; }
+  function setMsg(text, type){
+    elMsg.textContent = text;
+    elMsg.className = "msg " + (type || "muted");
+  }
+  function updateUI(){
+    elHearts.textContent = "❤".repeat(Math.max(0, hearts));
+    elStars.textContent = String(stars);
+    elLevel.textContent = String(level);
+    elTime.textContent  = String(timeLeft);
+
+    elCorrect.textContent = String(correct);
+    elWrong.textContent   = String(wrong);
+    elStreak.textContent  = String(streak);
+
+    btns.forEach(b => b.disabled = !running);
+    btnStart.disabled = running;
+  }
+
+  function goalForLevel(lv){
+    if (lv <= 2) return 5;
+    if (lv <= 4) return 6;
+    return 7;
+  }
+
+  function maybeLevelUp(){
+    const goal = goalForLevel(level);
+    if (correctThisLevel >= goal){
+      level++;
+      correctThisLevel = 0;
+      hearts = Math.min(3, hearts + 1);
+      setMsg("Seviye atladın! 🎉 +1 Can", "good");
+      updateUI();
+      setTimeout(() => { if (running) newRound(); }, 500);
+      return true;
+    }
+    return false;
+  }
+
+  function makeQuestion(){
+    if (level <= 2){
+      const isPlus = Math.random() < 0.65;
+      if (isPlus){
+        const a = randInt(0, 20);
+        const b = randInt(0, 20 - a);
+        return { text: `${a} + ${b} = ?`, ans: a + b };
+      } else {
+        const a = randInt(0, 20);
+        const b = randInt(0, a);
+        return { text: `${a} − ${b} = ?`, ans: a - b };
+      }
+    }
+    const r = Math.random();
+    if (r < 0.50){
+      const a = randInt(0, 40);
+      const b = randInt(0, 50 - a);
+      return { text: `${a} + ${b} = ?`, ans: a + b };
+    } else if (r < 0.85){
+      const a = randInt(0, 50);
+      const b = randInt(0, a);
+      return { text: `${a} − ${b} = ?`, ans: a - b };
+    } else if (r < 0.95){
+      const bases = [2,3,5,10];
+      const a = bases[randInt(0, bases.length-1)];
+      const b = randInt(0, 10);
+      return { text: `${a} × ${b} = ?`, ans: a * b };
+    } else {
+      const bases = [2,3,5,10];
+      const b = bases[randInt(0, bases.length-1)];
+      const ans = randInt(0, 10);
+      return { text: `${b*ans} ÷ ${b} = ?`, ans };
+    }
+  }
+
+  function shuffle(a){
+    for (let i=a.length-1;i>0;i--){
+      const j = Math.floor(Math.random()*(i+1));
+      [a[i],a[j]] = [a[j],a[i]];
+    }
+    return a;
+  }
+
+  function makeChoices(right){
+    const deltas=[1,2,3,4,5,10];
+    const set = new Set([right]);
+    while (set.size < 3){
+      const d = deltas[randInt(0, deltas.length-1)];
+      let cand = Math.random()<0.5 ? right+d : right-d;
+      if (cand < 0) cand = right + d;
+      set.add(cand);
+    }
+    return shuffle(Array.from(set));
+  }
+
+  function newRound(){
+    const q = makeQuestion();
+    currentAnswer = q.ans;
+    elQ.textContent = q.text;
+
+    const choices = makeChoices(currentAnswer);
+    btns.forEach((btn, i) => {
+      btn.textContent = String(choices[i]);
+      btn.dataset.val = String(choices[i]);
+    });
+
+    setMsg("Doğru cevabı seç! 🙂", "muted");
+    updateUI();
+  }
+
+  function winText(){
+    const arr=["Aferin! 🌟","Süpersin! 😄","Harika! 🎉","Bravo! 🥳","Çok iyi! 🚀"];
+    return arr[randInt(0, arr.length-1)];
+  }
+  function loseText(){
+    const arr=["Olmadı 😅 Tekrar dene!","Az kaldı! 💪","Bir daha dene 🙂","Sorun değil! Devam! ✅"];
+    return arr[randInt(0, arr.length-1)];
+  }
+
+  function handlePick(val){
+    if (!running) return;
+
+    if (val === currentAnswer){
+      correct++; streak++; correctThisLevel++;
+      const gain = 1 + (streak >= 3 ? 1 : 0);
+      stars += gain;
+      setMsg(`${winText()} +${gain} ⭐`, "good");
+      updateUI();
+      if (!maybeLevelUp()){
+        setTimeout(() => { if (running) newRound(); }, 420);
+      }
+    } else {
+      wrong++; streak=0; hearts--;
+      setMsg(loseText(), "bad");
+      updateUI();
+      if (hearts <= 0){
+        endGame();
+      } else {
+        setTimeout(() => { if (running) newRound(); }, 520);
+      }
+    }
+  }
+
+  function endGame(){
+    clearInterval(timer); timer=null;
+    running=false;
+    btns.forEach(b => b.disabled = true);
+    btnStart.disabled = false;
+    elQ.textContent = `Bitti! ⭐ ${stars} yıldız`;
+    setMsg(`Doğru: ${correct} • Yanlış: ${wrong} • Seviye: ${level}`, "muted");
+    updateUI();
+  }
+
+  function startGame(){
+    if (running) return;
+    running=true;
+
+    timeLeft=90; hearts=3; stars=0; level=1;
+    correct=0; wrong=0; streak=0; correctThisLevel=0;
+
+    updateUI();
+    newRound();
+
+    timer = setInterval(() => {
+      timeLeft--;
+      updateUI();
+      if (timeLeft <= 0) endGame();
+    }, 1000);
+  }
+
+  function resetGame(){
+    clearInterval(timer); timer=null;
+    running=false;
+    timeLeft=90; hearts=3; stars=0; level=1;
+    correct=0; wrong=0; streak=0; correctThisLevel=0;
+
+    elQ.textContent = "Başlat’a bas! 🙂";
+    setMsg("Doğru cevabı seç!", "muted");
+    updateUI();
+  }
+
+  // 🔥 MOBİL DOKUNMA FIX:
+  // click yerine pointerdown + touchstart (ve click yedek)
+  function bindFastTap(btn){
+    const fire = (e) => {
+      if (e && e.cancelable) e.preventDefault();
+      const v = Number(btn.dataset.val);
+      // dataset henüz yoksa (çok hızlı basıldıysa) çık
+      if (!Number.isFinite(v)) return;
+      handlePick(v);
+    };
+
+    btn.addEventListener("pointerdown", fire, { passive:false });
+    btn.addEventListener("touchstart", fire, { passive:false });
+    btn.addEventListener("click", fire);
+  }
+
+  btns.forEach(bindFastTap);
+  btnStart.addEventListener("pointerdown", (e)=>{ if(e.cancelable) e.preventDefault(); startGame(); }, {passive:false});
+  btnStart.addEventListener("click", startGame);
+  btnReset.addEventListener("pointerdown", (e)=>{ if(e.cancelable) e.preventDefault(); resetGame(); }, {passive:false});
+  btnReset.addEventListener("click", resetGame);
+
+  // init
+  resetGame();
+})();
+</script>
+</body>
+</html>
+sc
